@@ -54,4 +54,14 @@ public interface GameEngine {
    *         storico.
    */
   boolean undo();
+
+  /**
+   * Rimescola le tessere rimaste sulla plancia mantenendo la disposizione
+   * attuale, azzera la selezione e lo storico delle mosse (Undo),
+   * e applica una penalità al punteggio.
+   *
+   * @return true se il mescolamento è stato effettuato, false se la plancia
+   *         ha meno di 2 tessere.
+   */
+  boolean shuffle();
 }

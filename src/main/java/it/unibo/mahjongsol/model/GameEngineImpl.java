@@ -20,6 +20,8 @@ import java.util.Optional;
 public class GameEngineImpl implements GameEngine {
 
     private static final int MATCH_POINTS = 100;
+    private static final int SHUFFLE_PENALTY = 50;
+    private static final int MAX_SHUFFLE_ATTEMPTS = 10;
 
     private record MoveRecord(Position pos1, Tile tile1, Position pos2, Tile tile2) {
     }
@@ -148,6 +150,24 @@ public class GameEngineImpl implements GameEngine {
         this.board.placeTile(lastMove.pos2(), lastMove.tile2());
         this.selectedPosition = null;
         this.score = Math.max(0, this.score - MATCH_POINTS);
+        return true;
+    }
+
+    @Override
+    public boolean shuffle() {
+        if (this.board.getRemainingTilesCount() < 2) {
+            return false;
+        }
+
+        int attempts = 0;
+        do {
+            this.board.shuffle();
+            attempts++;
+        } while (getHint().isEmpty() && attempts < MAX_SHUFFLE_ATTEMPTS);
+
+        this.selectedPosition = null;
+        this.moveHistory.clear();
+        this.score = Math.max(0, this.score - SHUFFLE_PENALTY);
         return true;
     }
 

@@ -73,4 +73,9 @@ public class GameControllerImpl implements GameController {
     public boolean undo() {
         return this.engine.undo();
     }
+
+    @Override
+    public boolean shuffle() {
+        return this.engine.shuffle();
+    }
 }

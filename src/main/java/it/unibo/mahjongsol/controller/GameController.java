@@ -67,4 +67,11 @@ public interface GameController {
      * @return true se una mossa è stata annullata, false altrimenti.
      */
     boolean undo();
+
+    /**
+     * Rimescola le tessere rimaste sulla plancia.
+     *
+     * @return true se il mescolamento è stato effettuato, false altrimenti.
+     */
+    boolean shuffle();
 }
