@@ -1,6 +1,7 @@
 package it.unibo.mahjongsol.api;
 
 import java.util.Optional;
+import java.util.Random;
 
 /**
  * Rappresenta la plancia di gioco e la disposizione tridimensionale delle
@@ -52,4 +53,18 @@ public interface Board {
      * @param tile La tessera da posizionare
      */
     void placeTile(Position pos, Tile tile);
+
+    /**
+     * Rimescola casualmente le tessere attualmente presenti sulla plancia,
+     * mantenendo invariate le posizioni occupate.
+     */
+    void shuffle();
+
+    /**
+     * Rimescola le tessere attualmente presenti sulla plancia utilizzando
+     * il generatore casuale fornito.
+     *
+     * @param random Il generatore di numeri casuali da utilizzare
+     */
+    void shuffle(Random random);
 }

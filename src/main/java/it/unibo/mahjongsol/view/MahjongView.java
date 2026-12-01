@@ -110,7 +110,18 @@ public class MahjongView {
             }
         });
 
-        topBar.getChildren().addAll(titleLabel, this.scoreLabel, this.remainingLabel, newGameBtn, hintBtn, undoBtn);
+        final Button shuffleBtn = new Button("Mescola");
+        shuffleBtn.setStyle(btnStyle);
+        shuffleBtn.setOnAction(e -> {
+            if (this.controller.shuffle()) {
+                this.hintedPositions = Collections.emptyList();
+                render();
+                checkEndGame();
+            }
+        });
+
+        topBar.getChildren().addAll(titleLabel, this.scoreLabel, this.remainingLabel, newGameBtn, hintBtn, undoBtn,
+                shuffleBtn);
         this.root.setTop(topBar);
 
         // Area centrale della plancia

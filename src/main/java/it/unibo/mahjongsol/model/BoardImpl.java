@@ -4,10 +4,13 @@ import it.unibo.mahjongsol.api.Board;
 import it.unibo.mahjongsol.api.Position;
 import it.unibo.mahjongsol.api.Tile;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
 
 /**
  * Implementazione concreta della plancia di gioco tridimensionale.
@@ -41,6 +44,7 @@ public class BoardImpl implements Board {
      * 1. Non ha tessere direttamente sopra di essa (livello z + 1).
      * 2. Ha almeno uno dei due lati (sinistra o destra) completamente libero.
      */
+    @Override
     public boolean isTileFree(Position pos) {
         if (!tiles.containsKey(pos)) {
             return false;
@@ -69,6 +73,7 @@ public class BoardImpl implements Board {
     /**
      * Rimuove una tessera dalla plancia.
      */
+    @Override
     public boolean removeTile(Position pos) {
         return tiles.remove(pos) != null;
     }
@@ -76,6 +81,26 @@ public class BoardImpl implements Board {
     @Override
     public void placeTile(final Position pos, final Tile tile) {
         this.tiles.put(pos, tile);
+    }
+
+    @Override
+    public void shuffle() {
+        shuffle(new Random());
+    }
+
+    @Override
+    public void shuffle(final Random random) {
+        if (this.tiles.size() < 2) {
+            return;
+        }
+        final List<Position> positions = new ArrayList<>(this.tiles.keySet());
+        final List<Tile> currentTiles = new ArrayList<>(this.tiles.values());
+        Collections.shuffle(currentTiles, random);
+
+        this.tiles.clear();
+        for (int i = 0; i < positions.size(); i++) {
+            this.tiles.put(positions.get(i), currentTiles.get(i));
+        }
     }
 
     public Map<Position, Tile> getTiles() {
