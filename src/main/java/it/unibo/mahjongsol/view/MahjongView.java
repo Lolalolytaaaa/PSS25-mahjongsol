@@ -3,6 +3,7 @@ package it.unibo.mahjongsol.view;
 import it.unibo.mahjongsol.api.Position;
 import it.unibo.mahjongsol.api.Tile;
 import it.unibo.mahjongsol.controller.GameController;
+import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
@@ -24,6 +25,7 @@ import javafx.scene.text.Text;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -45,6 +47,7 @@ public class MahjongView {
     private final BorderPane root;
     private final Pane boardPane;
     private final Label scoreLabel;
+    private final Label timerLabel;
     private final Label remainingLabel;
     private List<Position> hintedPositions;
 
@@ -53,10 +56,13 @@ public class MahjongView {
         this.root = new BorderPane();
         this.boardPane = new Pane();
         this.scoreLabel = new Label();
+        this.timerLabel = new Label();
         this.remainingLabel = new Label();
         this.hintedPositions = Collections.emptyList();
 
         setupLayout();
+        this.controller.setOnTimerTick(seconds ->
+                Platform.runLater(() -> this.timerLabel.setText("Tempo: " + formatTime(seconds))));
         render();
     }
 
@@ -68,23 +74,26 @@ public class MahjongView {
         this.root.setStyle("-fx-background-color: #2E4A3E;");
 
         // Barra superiore (HUD)
-        final HBox topBar = new HBox(20);
+        final HBox topBar = new HBox(16);
         topBar.setAlignment(Pos.CENTER_LEFT);
-        topBar.setPadding(new Insets(14, 24, 14, 24));
+        topBar.setPadding(new Insets(14, 20, 14, 20));
         topBar.setStyle("-fx-background-color: #1F332B; -fx-border-color: #3D6152; -fx-border-width: 0 0 2 0;");
 
         final Label titleLabel = new Label("MAHJONG SOLITAIRE");
-        titleLabel.setFont(Font.font("System", FontWeight.BOLD, 18));
+        titleLabel.setFont(Font.font("System", FontWeight.BOLD, 17));
         titleLabel.setTextFill(Color.web("#F5EFE6"));
 
-        this.scoreLabel.setFont(Font.font("System", FontWeight.BOLD, 15));
+        this.scoreLabel.setFont(Font.font("System", FontWeight.BOLD, 14));
         this.scoreLabel.setTextFill(Color.web("#E2C07D"));
 
-        this.remainingLabel.setFont(Font.font("System", FontWeight.NORMAL, 15));
+        this.timerLabel.setFont(Font.font("System", FontWeight.BOLD, 14));
+        this.timerLabel.setTextFill(Color.web("#A8DADC"));
+
+        this.remainingLabel.setFont(Font.font("System", FontWeight.NORMAL, 14));
         this.remainingLabel.setTextFill(Color.web("#D5E2DC"));
 
         final String btnStyle = "-fx-background-color: #4A7C66; -fx-text-fill: white; "
-                + "-fx-font-weight: bold; -fx-padding: 8 16 8 16; -fx-background-radius: 6; -fx-cursor: hand;";
+                + "-fx-font-weight: bold; -fx-padding: 8 14 8 14; -fx-background-radius: 6; -fx-cursor: hand;";
 
         final Button newGameBtn = new Button("Nuova Partita");
         newGameBtn.setStyle(btnStyle);
@@ -120,7 +129,14 @@ public class MahjongView {
             }
         });
 
-        topBar.getChildren().addAll(titleLabel, this.scoreLabel, this.remainingLabel, newGameBtn, hintBtn, undoBtn,
+        topBar.getChildren().addAll(
+                titleLabel,
+                this.scoreLabel,
+                this.timerLabel,
+                this.remainingLabel,
+                newGameBtn,
+                hintBtn,
+                undoBtn,
                 shuffleBtn);
         this.root.setTop(topBar);
 
@@ -138,11 +154,12 @@ public class MahjongView {
         final Map<Position, Tile> tiles = this.controller.getVisibleTiles();
         final Optional<Position> selectedPos = this.controller.getSelectedTile();
 
-        this.scoreLabel.setText("Punteggio: " + this.controller.getScore());
-        this.remainingLabel.setText("Tessere rimaste: " + tiles.size());
+        final int combo = this.controller.getComboCount();
+        final String comboSuffix = combo > 1 ? " (Combo x" + combo + ")" : "";
+        this.scoreLabel.setText("Punti: " + this.controller.getScore() + comboSuffix);
+        this.timerLabel.setText("Tempo: " + formatTime(this.controller.getElapsedSeconds()));
+        this.remainingLabel.setText("Tessere: " + tiles.size());
 
-        // Ordina per z crescente (dal basso verso l'alto), poi per y e x per la
-        // corretta sovrapposizione 3D
         tiles.entrySet().stream()
                 .sorted(Comparator
                         .comparingInt((Map.Entry<Position, Tile> e) -> e.getKey().z())
@@ -226,10 +243,14 @@ public class MahjongView {
     private void checkEndGame() {
         if (this.controller.isVictory()) {
             showEndAlert("Vittoria!",
-                    "Complimenti, hai rimosso tutte le tessere! Punteggio finale: " + this.controller.getScore());
+                    "Complimenti, hai rimosso tutte le tessere in "
+                            + formatTime(this.controller.getElapsedSeconds())
+                            + "!\nPunteggio finale (con bonus velocità): " + this.controller.getScore());
         } else if (this.controller.isGameOver()) {
             showEndAlert("Nessuna mossa disponibile",
-                    "Game Over! Non ci sono più coppie libere. Punteggio: " + this.controller.getScore());
+                    "Game Over! Non ci sono più coppie libere.\nTempo: "
+                            + formatTime(this.controller.getElapsedSeconds())
+                            + " | Punteggio: " + this.controller.getScore());
         }
     }
 
@@ -239,6 +260,12 @@ public class MahjongView {
         alert.setHeaderText(null);
         alert.setContentText(message);
         alert.showAndWait();
+    }
+
+    private String formatTime(final int totalSeconds) {
+        final int minutes = totalSeconds / 60;
+        final int seconds = totalSeconds % 60;
+        return String.format(Locale.ROOT, "%02d:%02d", minutes, seconds);
     }
 
     private String formatSuit(final String suit) {
