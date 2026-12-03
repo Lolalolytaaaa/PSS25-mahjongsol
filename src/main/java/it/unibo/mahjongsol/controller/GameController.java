@@ -6,6 +6,7 @@ import it.unibo.mahjongsol.api.Tile;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.IntConsumer;
 
 /**
  * Interfaccia del Controller che media tra la View (JavaFX) e il Model
@@ -44,6 +45,28 @@ public interface GameController {
      * @return Il punteggio attuale.
      */
     int getScore();
+
+    /**
+     * @return Il contatore di combo attuale.
+     */
+    int getComboCount();
+
+    /**
+     * @return I secondi trascorsi dall'inizio della partita.
+     */
+    int getElapsedSeconds();
+
+    /**
+     * Registra un listener invocato ad ogni aggiornamento del timer.
+     *
+     * @param listener Consumer che riceve i secondi trascorsi
+     */
+    void setOnTimerTick(IntConsumer listener);
+
+    /**
+     * Arresta il thread concorrente del timer e rilascia le risorse.
+     */
+    void shutdown();
 
     /**
      * @return true se il giocatore ha vinto (plancia vuota).

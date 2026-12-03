@@ -34,6 +34,22 @@ public interface GameEngine {
   int getScore();
 
   /**
+   * @return Il moltiplicatore di combo consecutivo attuale (0 se nessuna combo
+   *         attiva).
+   */
+  int getComboCount();
+
+  /**
+   * @return I secondi trascorsi dall'inizio della partita corrente.
+   */
+  int getElapsedSeconds();
+
+  /**
+   * Incrementa di un secondo il tempo di gioco trascorso.
+   */
+  void tickSecond();
+
+  /**
    * @return true se non ci sono più mosse legali disponibili (sconfitta).
    */
   boolean isGameOver();

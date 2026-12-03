@@ -9,26 +9,70 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.IntConsumer;
 
 /**
- * Implementazione concreta del Controller di gioco.
+ * Implementazione concreta del Controller di gioco con gestione concorrente del
+ * timer.
  */
 public class GameControllerImpl implements GameController {
 
     private final GameEngineImpl engine;
+    private final ScheduledExecutorService timerExecutor;
+    private ScheduledFuture<?> timerTask;
+    private volatile IntConsumer onTimerTick;
 
     public GameControllerImpl() {
         this.engine = new GameEngineImpl();
+        this.timerExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
+            final Thread t = new Thread(r, "mahjong-timer-thread");
+            t.setDaemon(true);
+            return t;
+        });
+        startTimer();
+    }
+
+    private synchronized void startTimer() {
+        stopTimer();
+        this.timerTask = this.timerExecutor.scheduleAtFixedRate(() -> {
+            if (!isVictory() && !isGameOver()) {
+                this.engine.tickSecond();
+                final IntConsumer listener = this.onTimerTick;
+                if (listener != null) {
+                    listener.accept(this.engine.getElapsedSeconds());
+                }
+            } else {
+                stopTimer();
+            }
+        }, 1, 1, TimeUnit.SECONDS);
+    }
+
+    private synchronized void stopTimer() {
+        if (this.timerTask != null && !this.timerTask.isCancelled()) {
+            this.timerTask.cancel(false);
+        }
     }
 
     @Override
     public void newGame() {
         this.engine.startNewGame();
+        final IntConsumer listener = this.onTimerTick;
+        if (listener != null) {
+            listener.accept(0);
+        }
+        startTimer();
     }
 
     @Override
     public void onTileClicked(final Position pos) {
         this.engine.selectTile(pos.x(), pos.y(), pos.z());
+        if (isVictory() || isGameOver()) {
+            stopTimer();
+        }
     }
 
     @Override
@@ -55,6 +99,27 @@ public class GameControllerImpl implements GameController {
     }
 
     @Override
+    public int getComboCount() {
+        return this.engine.getComboCount();
+    }
+
+    @Override
+    public int getElapsedSeconds() {
+        return this.engine.getElapsedSeconds();
+    }
+
+    @Override
+    public void setOnTimerTick(final IntConsumer listener) {
+        this.onTimerTick = listener;
+    }
+
+    @Override
+    public void shutdown() {
+        stopTimer();
+        this.timerExecutor.shutdownNow();
+    }
+
+    @Override
     public boolean isVictory() {
         return this.engine.getBoard().isEmpty();
     }
@@ -76,6 +141,10 @@ public class GameControllerImpl implements GameController {
 
     @Override
     public boolean shuffle() {
-        return this.engine.shuffle();
+        final boolean shuffled = this.engine.shuffle();
+        if (isGameOver()) {
+            stopTimer();
+        }
+        return shuffled;
     }
 }

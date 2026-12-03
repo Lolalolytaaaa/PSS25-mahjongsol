@@ -28,6 +28,8 @@ class GameEngineTest {
   @Test
   void testInitialState() {
     assertEquals(0, this.engine.getScore());
+    assertEquals(0, this.engine.getElapsedSeconds());
+    assertEquals(0, this.engine.getComboCount());
     assertEquals(144, this.engine.getBoard().getRemainingTilesCount());
     assertFalse(this.engine.isGameOver());
   }
@@ -53,10 +55,8 @@ class GameEngineTest {
 
   @Test
   void testMatchAndUndo() {
-    // A inizio partita non ci sono mosse nello storico
     assertFalse(this.engine.undo());
 
-    // Recupera una coppia valida tramite getHint e la abbina
     final List<Position> pair = this.engine.getHint().orElseThrow();
     final Position p1 = pair.get(0);
     final Position p2 = pair.get(1);
@@ -65,32 +65,75 @@ class GameEngineTest {
     assertTrue(this.engine.selectTile(p2.x(), p2.y(), p2.z()), "La seconda selezione deve produrre un match");
 
     assertEquals(100, this.engine.getScore());
+    assertEquals(1, this.engine.getComboCount());
     assertEquals(142, this.engine.getBoard().getRemainingTilesCount());
     assertTrue(this.engine.getBoard().getTileAt(p1.x(), p1.y(), p1.z()).isEmpty());
     assertTrue(this.engine.getBoard().getTileAt(p2.x(), p2.y(), p2.z()).isEmpty());
 
-    // Esegue l'Undo e verifica il ripristino dello stato precedente
     assertTrue(this.engine.undo());
     assertEquals(0, this.engine.getScore());
+    assertEquals(0, this.engine.getComboCount());
     assertEquals(144, this.engine.getBoard().getRemainingTilesCount());
     assertTrue(this.engine.getBoard().getTileAt(p1.x(), p1.y(), p1.z()).isPresent());
     assertTrue(this.engine.getBoard().getTileAt(p2.x(), p2.y(), p2.z()).isPresent());
 
-    // Dopo aver annullato l'unica mossa, lo storico torna vuoto
     assertFalse(this.engine.undo());
   }
 
   @Test
-  void testStartNewGameResetsScoreAndHistory() {
+  void testTimerAndComboScoring() {
+    // 1. Prima coppia al secondo 2 -> 100 punti base, combo x1
+    this.engine.tickSecond();
+    this.engine.tickSecond();
+    assertEquals(2, this.engine.getElapsedSeconds());
+
+    final List<Position> firstPair = this.engine.getHint().orElseThrow();
+    this.engine.selectTile(firstPair.get(0).x(), firstPair.get(0).y(), firstPair.get(0).z());
+    assertTrue(this.engine.selectTile(firstPair.get(1).x(), firstPair.get(1).y(), firstPair.get(1).z()));
+    assertEquals(100, this.engine.getScore());
+    assertEquals(1, this.engine.getComboCount());
+
+    // 2. Seconda coppia al secondo 7 (entro 10s) -> +125 punti (100 + 25 bonus), combo x2
+    for (int i = 0; i < 5; i++) {
+      this.engine.tickSecond();
+    }
+    final List<Position> secondPair = this.engine.getHint().orElseThrow();
+    this.engine.selectTile(secondPair.get(0).x(), secondPair.get(0).y(), secondPair.get(0).z());
+    assertTrue(this.engine.selectTile(secondPair.get(1).x(), secondPair.get(1).y(), secondPair.get(1).z()));
+    assertEquals(225, this.engine.getScore());
+    assertEquals(2, this.engine.getComboCount());
+
+    // 3. Undo rimuove esattamente i 125 punti guadagnati con la combo x2
+    assertTrue(this.engine.undo());
+    assertEquals(100, this.engine.getScore());
+
+    // 4. Terza coppia dopo 15 secondi (oltre la finestra combo) -> +100 punti base, combo resettata a 1
+    for (int i = 0; i < 15; i++) {
+      this.engine.tickSecond();
+    }
+    final List<Position> thirdPair = this.engine.getHint().orElseThrow();
+    this.engine.selectTile(thirdPair.get(0).x(), thirdPair.get(0).y(), thirdPair.get(0).z());
+    assertTrue(this.engine.selectTile(thirdPair.get(1).x(), thirdPair.get(1).y(), thirdPair.get(1).z()));
+    assertEquals(200, this.engine.getScore());
+    assertEquals(1, this.engine.getComboCount());
+  }
+
+  @Test
+  void testStartNewGameResetsScoreTimerAndHistory() {
+    this.engine.tickSecond();
+    this.engine.tickSecond();
     final List<Position> pair = this.engine.getHint().orElseThrow();
     this.engine.selectTile(pair.get(0).x(), pair.get(0).y(), pair.get(0).z());
     this.engine.selectTile(pair.get(1).x(), pair.get(1).y(), pair.get(1).z());
 
     assertEquals(100, this.engine.getScore());
+    assertEquals(2, this.engine.getElapsedSeconds());
 
     this.engine.startNewGame();
 
     assertEquals(0, this.engine.getScore());
+    assertEquals(0, this.engine.getElapsedSeconds());
+    assertEquals(0, this.engine.getComboCount());
     assertEquals(144, this.engine.getBoard().getRemainingTilesCount());
     assertFalse(this.engine.undo(), "Lo storico deve azzerarsi all'avvio di una nuova partita");
   }
