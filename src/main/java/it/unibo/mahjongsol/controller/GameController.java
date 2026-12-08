@@ -92,6 +92,13 @@ public interface GameController {
     boolean undo();
 
     /**
+     * Ripete l'ultima mossa annullata tramite undo.
+     *
+     * @return true se una mossa è stata ripetuta, false altrimenti.
+     */
+    boolean redo();
+
+    /**
      * Rimescola le tessere rimaste sulla plancia.
      *
      * @return true se il mescolamento è stato effettuato, false altrimenti.
