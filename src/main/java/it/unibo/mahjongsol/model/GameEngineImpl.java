@@ -15,8 +15,8 @@ import java.util.Optional;
 /**
  * Implementazione del motore di gioco del Mahjong Solitaire.
  * Gestisce lo stato della partita, la selezione delle tessere, gli abbinamenti,
- * il punteggio dinamico (combo e bonus tempo), il cronometro e lo storico per
- * l'undo.
+ * il punteggio dinamico (combo, bonus tempo, penalità), il cronometro e lo
+ * storico Undo/Redo.
  */
 public class GameEngineImpl implements GameEngine {
 
@@ -25,6 +25,7 @@ public class GameEngineImpl implements GameEngine {
     private static final int COMBO_WINDOW_SECONDS = 10;
     private static final int VICTORY_TIME_PAR_SECONDS = 600;
     private static final int VICTORY_TIME_BONUS_MULTIPLIER = 2;
+    private static final int HINT_PENALTY = 30;
     private static final int SHUFFLE_PENALTY = 50;
     private static final int MAX_SHUFFLE_ATTEMPTS = 10;
 
@@ -34,6 +35,7 @@ public class GameEngineImpl implements GameEngine {
     private final BoardFactory boardFactory;
     private final LayoutGenerator layoutGenerator;
     private final Deque<MoveRecord> moveHistory;
+    private final Deque<MoveRecord> redoHistory;
     private Board board;
     private Position selectedPosition;
     private int score;
@@ -49,6 +51,7 @@ public class GameEngineImpl implements GameEngine {
         this.boardFactory = boardFactory;
         this.layoutGenerator = layoutGenerator;
         this.moveHistory = new ArrayDeque<>();
+        this.redoHistory = new ArrayDeque<>();
         startNewGame();
     }
 
@@ -62,6 +65,9 @@ public class GameEngineImpl implements GameEngine {
         this.comboCount = 0;
         if (this.moveHistory != null) {
             this.moveHistory.clear();
+        }
+        if (this.redoHistory != null) {
+            this.redoHistory.clear();
         }
     }
 
@@ -122,6 +128,7 @@ public class GameEngineImpl implements GameEngine {
                     this.selectedPosition, firstTileOpt.get(),
                     clickedPos, secondTileOpt.get(),
                     earnedPoints));
+            this.redoHistory.clear();
 
             this.selectedPosition = null;
             this.score += earnedPoints;
@@ -159,11 +166,68 @@ public class GameEngineImpl implements GameEngine {
         if (this.board.isEmpty()) {
             return false;
         }
-        return getHint().isEmpty();
+        return findAvailablePair().isEmpty();
     }
 
     @Override
     public Optional<List<Position>> getHint() {
+        final Optional<List<Position>> hint = findAvailablePair();
+        if (hint.isPresent()) {
+            this.score = Math.max(0, this.score - HINT_PENALTY);
+        }
+        return hint;
+    }
+
+    @Override
+    public boolean undo() {
+        if (this.moveHistory.isEmpty()) {
+            return false;
+        }
+        final MoveRecord lastMove = this.moveHistory.pop();
+        this.board.placeTile(lastMove.pos1(), lastMove.tile1());
+        this.board.placeTile(lastMove.pos2(), lastMove.tile2());
+        this.redoHistory.push(lastMove);
+        this.selectedPosition = null;
+        this.comboCount = 0;
+        this.score = Math.max(0, this.score - lastMove.pointsEarned());
+        return true;
+    }
+
+    @Override
+    public boolean redo() {
+        if (this.redoHistory.isEmpty()) {
+            return false;
+        }
+        final MoveRecord moveToRedo = this.redoHistory.pop();
+        this.board.removeTile(moveToRedo.pos1());
+        this.board.removeTile(moveToRedo.pos2());
+        this.moveHistory.push(moveToRedo);
+        this.selectedPosition = null;
+        this.score += moveToRedo.pointsEarned();
+        return true;
+    }
+
+    @Override
+    public boolean shuffle() {
+        if (this.board.getRemainingTilesCount() < 2) {
+            return false;
+        }
+
+        int attempts = 0;
+        do {
+            this.board.shuffle();
+            attempts++;
+        } while (findAvailablePair().isEmpty() && attempts < MAX_SHUFFLE_ATTEMPTS);
+
+        this.selectedPosition = null;
+        this.moveHistory.clear();
+        this.redoHistory.clear();
+        this.comboCount = 0;
+        this.score = Math.max(0, this.score - SHUFFLE_PENALTY);
+        return true;
+    }
+
+    private Optional<List<Position>> findAvailablePair() {
         final List<Position> freePositions = new ArrayList<>();
         for (final Position pos : this.layoutGenerator.generateLayout()) {
             final Optional<Tile> tile = this.board.getTileAt(pos.x(), pos.y(), pos.z());
@@ -184,39 +248,6 @@ public class GameEngineImpl implements GameEngine {
             }
         }
         return Optional.empty();
-    }
-
-    @Override
-    public boolean undo() {
-        if (this.moveHistory.isEmpty()) {
-            return false;
-        }
-        final MoveRecord lastMove = this.moveHistory.pop();
-        this.board.placeTile(lastMove.pos1(), lastMove.tile1());
-        this.board.placeTile(lastMove.pos2(), lastMove.tile2());
-        this.selectedPosition = null;
-        this.comboCount = 0;
-        this.score = Math.max(0, this.score - lastMove.pointsEarned());
-        return true;
-    }
-
-    @Override
-    public boolean shuffle() {
-        if (this.board.getRemainingTilesCount() < 2) {
-            return false;
-        }
-
-        int attempts = 0;
-        do {
-            this.board.shuffle();
-            attempts++;
-        } while (getHint().isEmpty() && attempts < MAX_SHUFFLE_ATTEMPTS);
-
-        this.selectedPosition = null;
-        this.moveHistory.clear();
-        this.comboCount = 0;
-        this.score = Math.max(0, this.score - SHUFFLE_PENALTY);
-        return true;
     }
 
     private boolean areTilesMatching(final Tile t1, final Tile t2) {

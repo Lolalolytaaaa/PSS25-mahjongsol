@@ -140,6 +140,15 @@ public class GameControllerImpl implements GameController {
     }
 
     @Override
+    public boolean redo() {
+        final boolean redone = this.engine.redo();
+        if (redone && (isVictory() || isGameOver())) {
+            stopTimer();
+        }
+        return redone;
+    }
+
+    @Override
     public boolean shuffle() {
         final boolean shuffled = this.engine.shuffle();
         if (isGameOver()) {

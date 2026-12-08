@@ -55,7 +55,8 @@ public interface GameEngine {
   boolean isGameOver();
 
   /**
-   * Cerca una coppia di tessere libere e abbinabili sulla plancia.
+   * Cerca una coppia di tessere libere e abbinabili sulla plancia e applica una
+   * penalità al punteggio se viene trovato un suggerimento.
    *
    * @return Un Optional contenente la lista delle due posizioni suggerite,
    *         oppure vuoto se non ci sono mosse disponibili.
@@ -72,8 +73,17 @@ public interface GameEngine {
   boolean undo();
 
   /**
+   * Ripete l'ultima mossa annullata tramite undo, rimuovendo nuovamente le due
+   * tessere e riaccreditando i punti della mossa.
+   *
+   * @return true se una mossa è stata ripetuta, false se non ci sono mosse
+   *         annullate da ripristinare.
+   */
+  boolean redo();
+
+  /**
    * Rimescola le tessere rimaste sulla plancia mantenendo la disposizione
-   * attuale, azzera la selezione e lo storico delle mosse (Undo),
+   * attuale, azzera la selezione e lo storico delle mosse (Undo/Redo),
    * e applica una penalità al punteggio.
    *
    * @return true se il mescolamento è stato effettuato, false se la plancia

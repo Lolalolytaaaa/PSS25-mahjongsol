@@ -74,13 +74,13 @@ public class MahjongView {
         this.root.setStyle("-fx-background-color: #2E4A3E;");
 
         // Barra superiore (HUD)
-        final HBox topBar = new HBox(16);
+        final HBox topBar = new HBox(12);
         topBar.setAlignment(Pos.CENTER_LEFT);
-        topBar.setPadding(new Insets(14, 20, 14, 20));
+        topBar.setPadding(new Insets(14, 16, 14, 16));
         topBar.setStyle("-fx-background-color: #1F332B; -fx-border-color: #3D6152; -fx-border-width: 0 0 2 0;");
 
         final Label titleLabel = new Label("MAHJONG SOLITAIRE");
-        titleLabel.setFont(Font.font("System", FontWeight.BOLD, 17));
+        titleLabel.setFont(Font.font("System", FontWeight.BOLD, 16));
         titleLabel.setTextFill(Color.web("#F5EFE6"));
 
         this.scoreLabel.setFont(Font.font("System", FontWeight.BOLD, 14));
@@ -93,7 +93,7 @@ public class MahjongView {
         this.remainingLabel.setTextFill(Color.web("#D5E2DC"));
 
         final String btnStyle = "-fx-background-color: #4A7C66; -fx-text-fill: white; "
-                + "-fx-font-weight: bold; -fx-padding: 8 14 8 14; -fx-background-radius: 6; -fx-cursor: hand;";
+                + "-fx-font-weight: bold; -fx-padding: 8 12 8 12; -fx-background-radius: 6; -fx-cursor: hand;";
 
         final Button newGameBtn = new Button("Nuova Partita");
         newGameBtn.setStyle(btnStyle);
@@ -119,6 +119,16 @@ public class MahjongView {
             }
         });
 
+        final Button redoBtn = new Button("Ripeti");
+        redoBtn.setStyle(btnStyle);
+        redoBtn.setOnAction(e -> {
+            if (this.controller.redo()) {
+                this.hintedPositions = Collections.emptyList();
+                render();
+                checkEndGame();
+            }
+        });
+
         final Button shuffleBtn = new Button("Mescola");
         shuffleBtn.setStyle(btnStyle);
         shuffleBtn.setOnAction(e -> {
@@ -137,6 +147,7 @@ public class MahjongView {
                 newGameBtn,
                 hintBtn,
                 undoBtn,
+                redoBtn,
                 shuffleBtn);
         this.root.setTop(topBar);
 
