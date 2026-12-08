@@ -14,6 +14,13 @@ public interface GameEngine {
   void startNewGame();
 
   /**
+   * Avvia una nuova partita utilizzando una specifica strategia di layout.
+   *
+   * @param layoutGenerator Il generatore di layout da utilizzare
+   */
+  void startNewGame(LayoutGenerator layoutGenerator);
+
+  /**
    * @return La plancia di gioco attuale.
    */
   Board getBoard();

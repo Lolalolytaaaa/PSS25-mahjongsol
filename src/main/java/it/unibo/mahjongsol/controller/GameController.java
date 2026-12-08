@@ -1,5 +1,6 @@
 package it.unibo.mahjongsol.controller;
 
+import it.unibo.mahjongsol.api.LayoutGenerator;
 import it.unibo.mahjongsol.api.Position;
 import it.unibo.mahjongsol.api.Tile;
 
@@ -15,9 +16,16 @@ import java.util.function.IntConsumer;
 public interface GameController {
 
     /**
-     * Avvia una nuova partita.
+     * Avvia una nuova partita con il layout attualmente selezionato.
      */
     void newGame();
+
+    /**
+     * Avvia una nuova partita utilizzando una specifica strategia di layout.
+     *
+     * @param layoutGenerator Il generatore di layout da utilizzare
+     */
+    void newGame(LayoutGenerator layoutGenerator);
 
     /**
      * Gestisce il click dell'utente su una tessera.
@@ -62,6 +70,14 @@ public interface GameController {
      * @param listener Consumer che riceve i secondi trascorsi
      */
     void setOnTimerTick(IntConsumer listener);
+
+    /**
+     * Registra un observer invocato ogni volta che lo stato della plancia o del
+     * punteggio cambia.
+     *
+     * @param listener Callback da eseguire al cambio di stato
+     */
+    void setOnStateChanged(Runnable listener);
 
     /**
      * Arresta il thread concorrente del timer e rilascia le risorse.

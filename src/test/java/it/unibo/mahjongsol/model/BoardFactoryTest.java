@@ -28,6 +28,22 @@ class BoardFactoryTest {
   }
 
   @Test
+  void testCreatePyramidBoard() {
+    final BoardFactory factory = new BoardFactory(new Random(99L));
+    final BoardImpl board = (BoardImpl) factory.createBoard(new PyramidLayout());
+    final Map<Position, Tile> tiles = board.getTiles();
+
+    assertFalse(board.isEmpty());
+    assertEquals(144, tiles.size());
+
+    final Set<Integer> uniqueIds = new HashSet<>();
+    for (final Tile tile : tiles.values()) {
+      uniqueIds.add(tile.getId());
+    }
+    assertEquals(144, uniqueIds.size());
+  }
+
+  @Test
   void testCreateClassicBoardContainsUnique144Tiles() {
     final BoardFactory factory = new BoardFactory(new Random(42L));
     final BoardImpl board = (BoardImpl) factory.createBoard(new ClassicTurtleLayout());
@@ -49,11 +65,27 @@ class BoardFactoryTest {
       final BoardImpl board = (BoardImpl) factory.createBoard(new ClassicTurtleLayout());
 
       assertTrue(hasAtLeastOneValidPair(board),
-          "La plancia generata con seed " + seed + " deve avere almeno una coppia libera");
+          "La plancia classica generata con seed " + seed + " deve avere almeno una coppia libera");
     }
 
     final GameEngineImpl engine = new GameEngineImpl();
     assertFalse(engine.isGameOver(), "Una nuova partita non deve essere in stallo all'avvio");
+    assertEquals(2, engine.getHint().orElse(List.of()).size());
+  }
+
+  @Test
+  void testPyramidBoardHasImmediateLegalMoves() {
+    for (long seed = 1L; seed <= 20L; seed++) {
+      final BoardFactory factory = new BoardFactory(new Random(seed));
+      final BoardImpl board = (BoardImpl) factory.createBoard(new PyramidLayout());
+
+      assertTrue(hasAtLeastOneValidPair(board),
+          "La plancia piramidale generata con seed " + seed + " deve avere almeno una coppia libera");
+    }
+
+    final GameEngineImpl engine = new GameEngineImpl();
+    engine.startNewGame(new PyramidLayout());
+    assertFalse(engine.isGameOver(), "Una nuova partita a Piramide non deve essere in stallo all'avvio");
     assertEquals(2, engine.getHint().orElse(List.of()).size());
   }
 
@@ -81,7 +113,7 @@ class BoardFactoryTest {
     if (!t1.getSuit().equals(t2.getSuit())) {
       return false;
     }
-    if (t1.getSuit().equals(TileSuit.FLOWERS) || t1.getSuit().equals(TileSuit.SEASONS)) {
+    if (TileSuit.FLOWERS.name().equals(t1.getSuit()) || TileSuit.SEASONS.name().equals(t1.getSuit())) {
       return true;
     }
     return t1.getValue().equals(t2.getValue());

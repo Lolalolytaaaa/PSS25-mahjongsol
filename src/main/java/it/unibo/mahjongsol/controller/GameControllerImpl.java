@@ -1,5 +1,6 @@
 package it.unibo.mahjongsol.controller;
 
+import it.unibo.mahjongsol.api.LayoutGenerator;
 import it.unibo.mahjongsol.api.Position;
 import it.unibo.mahjongsol.api.Tile;
 import it.unibo.mahjongsol.model.BoardImpl;
@@ -17,7 +18,7 @@ import java.util.function.IntConsumer;
 
 /**
  * Implementazione concreta del Controller di gioco con gestione concorrente del
- * timer.
+ * timer e notifica Observer verso la View.
  */
 public class GameControllerImpl implements GameController {
 
@@ -25,6 +26,7 @@ public class GameControllerImpl implements GameController {
     private final ScheduledExecutorService timerExecutor;
     private ScheduledFuture<?> timerTask;
     private volatile IntConsumer onTimerTick;
+    private volatile Runnable onStateChanged;
 
     public GameControllerImpl() {
         this.engine = new GameEngineImpl();
@@ -57,6 +59,13 @@ public class GameControllerImpl implements GameController {
         }
     }
 
+    private void notifyStateChanged() {
+        final Runnable listener = this.onStateChanged;
+        if (listener != null) {
+            listener.run();
+        }
+    }
+
     @Override
     public void newGame() {
         this.engine.startNewGame();
@@ -65,6 +74,18 @@ public class GameControllerImpl implements GameController {
             listener.accept(0);
         }
         startTimer();
+        notifyStateChanged();
+    }
+
+    @Override
+    public void newGame(final LayoutGenerator layoutGenerator) {
+        this.engine.startNewGame(layoutGenerator);
+        final IntConsumer listener = this.onTimerTick;
+        if (listener != null) {
+            listener.accept(0);
+        }
+        startTimer();
+        notifyStateChanged();
     }
 
     @Override
@@ -73,6 +94,7 @@ public class GameControllerImpl implements GameController {
         if (isVictory() || isGameOver()) {
             stopTimer();
         }
+        notifyStateChanged();
     }
 
     @Override
@@ -114,6 +136,11 @@ public class GameControllerImpl implements GameController {
     }
 
     @Override
+    public void setOnStateChanged(final Runnable listener) {
+        this.onStateChanged = listener;
+    }
+
+    @Override
     public void shutdown() {
         stopTimer();
         this.timerExecutor.shutdownNow();
@@ -131,19 +158,28 @@ public class GameControllerImpl implements GameController {
 
     @Override
     public Optional<List<Position>> getHint() {
-        return this.engine.getHint();
+        final Optional<List<Position>> hint = this.engine.getHint();
+        notifyStateChanged();
+        return hint;
     }
 
     @Override
     public boolean undo() {
-        return this.engine.undo();
+        final boolean undone = this.engine.undo();
+        if (undone) {
+            notifyStateChanged();
+        }
+        return undone;
     }
 
     @Override
     public boolean redo() {
         final boolean redone = this.engine.redo();
-        if (redone && (isVictory() || isGameOver())) {
-            stopTimer();
+        if (redone) {
+            if (isVictory() || isGameOver()) {
+                stopTimer();
+            }
+            notifyStateChanged();
         }
         return redone;
     }
@@ -151,8 +187,11 @@ public class GameControllerImpl implements GameController {
     @Override
     public boolean shuffle() {
         final boolean shuffled = this.engine.shuffle();
-        if (isGameOver()) {
-            stopTimer();
+        if (shuffled) {
+            if (isGameOver()) {
+                stopTimer();
+            }
+            notifyStateChanged();
         }
         return shuffled;
     }
