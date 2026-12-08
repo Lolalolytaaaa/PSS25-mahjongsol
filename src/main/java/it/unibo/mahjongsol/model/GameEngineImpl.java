@@ -10,6 +10,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -33,7 +34,7 @@ public class GameEngineImpl implements GameEngine {
     }
 
     private final BoardFactory boardFactory;
-    private final LayoutGenerator layoutGenerator;
+    private LayoutGenerator layoutGenerator;
     private final Deque<MoveRecord> moveHistory;
     private final Deque<MoveRecord> redoHistory;
     private Board board;
@@ -48,8 +49,8 @@ public class GameEngineImpl implements GameEngine {
     }
 
     public GameEngineImpl(final BoardFactory boardFactory, final LayoutGenerator layoutGenerator) {
-        this.boardFactory = boardFactory;
-        this.layoutGenerator = layoutGenerator;
+        this.boardFactory = Objects.requireNonNull(boardFactory);
+        this.layoutGenerator = Objects.requireNonNull(layoutGenerator);
         this.moveHistory = new ArrayDeque<>();
         this.redoHistory = new ArrayDeque<>();
         startNewGame();
@@ -69,6 +70,12 @@ public class GameEngineImpl implements GameEngine {
         if (this.redoHistory != null) {
             this.redoHistory.clear();
         }
+    }
+
+    @Override
+    public void startNewGame(final LayoutGenerator newLayoutGenerator) {
+        this.layoutGenerator = Objects.requireNonNull(newLayoutGenerator);
+        startNewGame();
     }
 
     @Override

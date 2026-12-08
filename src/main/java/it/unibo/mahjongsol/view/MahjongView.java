@@ -1,14 +1,18 @@
 package it.unibo.mahjongsol.view;
 
+import it.unibo.mahjongsol.api.LayoutGenerator;
 import it.unibo.mahjongsol.api.Position;
 import it.unibo.mahjongsol.api.Tile;
 import it.unibo.mahjongsol.controller.GameController;
+import it.unibo.mahjongsol.model.ClassicTurtleLayout;
+import it.unibo.mahjongsol.model.PyramidLayout;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.effect.DropShadow;
 import javafx.scene.layout.BorderPane;
@@ -42,6 +46,8 @@ public class MahjongView {
     private static final double LAYER_OFFSET_Y = -6.0;
     private static final double BOARD_PADDING_X = 60.0;
     private static final double BOARD_PADDING_Y = 40.0;
+    private static final String LAYOUT_TURTLE = "Tartaruga";
+    private static final String LAYOUT_PYRAMID = "Piramide";
 
     private final GameController controller;
     private final BorderPane root;
@@ -63,6 +69,7 @@ public class MahjongView {
         setupLayout();
         this.controller.setOnTimerTick(seconds ->
                 Platform.runLater(() -> this.timerLabel.setText("Tempo: " + formatTime(seconds))));
+        this.controller.setOnStateChanged(() -> Platform.runLater(this::render));
         render();
     }
 
@@ -74,12 +81,12 @@ public class MahjongView {
         this.root.setStyle("-fx-background-color: #2E4A3E;");
 
         // Barra superiore (HUD)
-        final HBox topBar = new HBox(12);
+        final HBox topBar = new HBox(10);
         topBar.setAlignment(Pos.CENTER_LEFT);
-        topBar.setPadding(new Insets(14, 16, 14, 16));
+        topBar.setPadding(new Insets(12, 14, 12, 14));
         topBar.setStyle("-fx-background-color: #1F332B; -fx-border-color: #3D6152; -fx-border-width: 0 0 2 0;");
 
-        final Label titleLabel = new Label("MAHJONG SOLITAIRE");
+        final Label titleLabel = new Label("MAHJONG");
         titleLabel.setFont(Font.font("System", FontWeight.BOLD, 16));
         titleLabel.setTextFill(Color.web("#F5EFE6"));
 
@@ -92,15 +99,23 @@ public class MahjongView {
         this.remainingLabel.setFont(Font.font("System", FontWeight.NORMAL, 14));
         this.remainingLabel.setTextFill(Color.web("#D5E2DC"));
 
-        final String btnStyle = "-fx-background-color: #4A7C66; -fx-text-fill: white; "
-                + "-fx-font-weight: bold; -fx-padding: 8 12 8 12; -fx-background-radius: 6; -fx-cursor: hand;";
+        final ComboBox<String> layoutSelector = new ComboBox<>();
+        layoutSelector.getItems().addAll(LAYOUT_TURTLE, LAYOUT_PYRAMID);
+        layoutSelector.setValue(LAYOUT_TURTLE);
+        layoutSelector.setStyle("-fx-background-color: #FAF6EE; -fx-font-weight: bold; -fx-background-radius: 6;");
+        layoutSelector.setOnAction(e -> {
+            this.hintedPositions = Collections.emptyList();
+            this.controller.newGame(resolveLayout(layoutSelector.getValue()));
+        });
 
-        final Button newGameBtn = new Button("Nuova Partita");
+        final String btnStyle = "-fx-background-color: #4A7C66; -fx-text-fill: white; "
+                + "-fx-font-weight: bold; -fx-padding: 7 11 7 11; -fx-background-radius: 6; -fx-cursor: hand;";
+
+        final Button newGameBtn = new Button("Nuova");
         newGameBtn.setStyle(btnStyle);
         newGameBtn.setOnAction(e -> {
-            this.controller.newGame();
             this.hintedPositions = Collections.emptyList();
-            render();
+            this.controller.newGame(resolveLayout(layoutSelector.getValue()));
         });
 
         final Button hintBtn = new Button("Suggerimento");
@@ -115,7 +130,6 @@ public class MahjongView {
         undoBtn.setOnAction(e -> {
             if (this.controller.undo()) {
                 this.hintedPositions = Collections.emptyList();
-                render();
             }
         });
 
@@ -124,7 +138,6 @@ public class MahjongView {
         redoBtn.setOnAction(e -> {
             if (this.controller.redo()) {
                 this.hintedPositions = Collections.emptyList();
-                render();
                 checkEndGame();
             }
         });
@@ -134,7 +147,6 @@ public class MahjongView {
         shuffleBtn.setOnAction(e -> {
             if (this.controller.shuffle()) {
                 this.hintedPositions = Collections.emptyList();
-                render();
                 checkEndGame();
             }
         });
@@ -144,6 +156,7 @@ public class MahjongView {
                 this.scoreLabel,
                 this.timerLabel,
                 this.remainingLabel,
+                layoutSelector,
                 newGameBtn,
                 hintBtn,
                 undoBtn,
@@ -157,6 +170,13 @@ public class MahjongView {
         this.boardPane.setMaxSize(960, 660);
         this.boardPane.setPrefSize(960, 660);
         this.root.setCenter(centerWrapper);
+    }
+
+    private LayoutGenerator resolveLayout(final String layoutName) {
+        if (LAYOUT_PYRAMID.equals(layoutName)) {
+            return new PyramidLayout();
+        }
+        return new ClassicTurtleLayout();
     }
 
     private void render() {
@@ -241,9 +261,8 @@ public class MahjongView {
         if (isFree) {
             tilePane.setStyle("-fx-cursor: hand;");
             tilePane.setOnMouseClicked(event -> {
-                this.controller.onTileClicked(pos);
                 this.hintedPositions = Collections.emptyList();
-                render();
+                this.controller.onTileClicked(pos);
                 checkEndGame();
             });
         }
