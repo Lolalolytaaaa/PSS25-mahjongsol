@@ -1,14 +1,19 @@
 package it.unibo.mahjongsol.controller;
 
 import it.unibo.mahjongsol.api.LayoutGenerator;
+import it.unibo.mahjongsol.api.LeaderboardManager;
 import it.unibo.mahjongsol.api.Position;
+import it.unibo.mahjongsol.api.ScoreEntry;
 import it.unibo.mahjongsol.api.Tile;
 import it.unibo.mahjongsol.model.BoardImpl;
+import it.unibo.mahjongsol.model.FileLeaderboardManager;
 import it.unibo.mahjongsol.model.GameEngineImpl;
+import it.unibo.mahjongsol.model.PyramidLayout;
 
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -18,18 +23,28 @@ import java.util.function.IntConsumer;
 
 /**
  * Implementazione concreta del Controller di gioco con gestione concorrente del
- * timer e notifica Observer verso la View.
+ * timer, notifica Observer verso la View e persistenza della classifica.
  */
 public class GameControllerImpl implements GameController {
 
     private final GameEngineImpl engine;
+    private final LeaderboardManager leaderboardManager;
     private final ScheduledExecutorService timerExecutor;
     private ScheduledFuture<?> timerTask;
     private volatile IntConsumer onTimerTick;
     private volatile Runnable onStateChanged;
+    private String currentLayoutName;
+    private boolean scoreRecordedForCurrentGame;
 
     public GameControllerImpl() {
+        this(new FileLeaderboardManager());
+    }
+
+    public GameControllerImpl(final LeaderboardManager leaderboardManager) {
         this.engine = new GameEngineImpl();
+        this.leaderboardManager = Objects.requireNonNull(leaderboardManager);
+        this.currentLayoutName = "Tartaruga";
+        this.scoreRecordedForCurrentGame = false;
         this.timerExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
             final Thread t = new Thread(r, "mahjong-timer-thread");
             t.setDaemon(true);
@@ -66,8 +81,17 @@ public class GameControllerImpl implements GameController {
         }
     }
 
+    private void recordVictoryIfNeeded() {
+        if (isVictory() && !this.scoreRecordedForCurrentGame) {
+            this.scoreRecordedForCurrentGame = true;
+            this.leaderboardManager.addScore(
+                    new ScoreEntry(getScore(), getElapsedSeconds(), this.currentLayoutName));
+        }
+    }
+
     @Override
     public void newGame() {
+        this.scoreRecordedForCurrentGame = false;
         this.engine.startNewGame();
         final IntConsumer listener = this.onTimerTick;
         if (listener != null) {
@@ -79,6 +103,9 @@ public class GameControllerImpl implements GameController {
 
     @Override
     public void newGame(final LayoutGenerator layoutGenerator) {
+        Objects.requireNonNull(layoutGenerator);
+        this.currentLayoutName = layoutGenerator instanceof PyramidLayout ? "Piramide" : "Tartaruga";
+        this.scoreRecordedForCurrentGame = false;
         this.engine.startNewGame(layoutGenerator);
         final IntConsumer listener = this.onTimerTick;
         if (listener != null) {
@@ -93,6 +120,7 @@ public class GameControllerImpl implements GameController {
         this.engine.selectTile(pos.x(), pos.y(), pos.z());
         if (isVictory() || isGameOver()) {
             stopTimer();
+            recordVictoryIfNeeded();
         }
         notifyStateChanged();
     }
@@ -178,6 +206,7 @@ public class GameControllerImpl implements GameController {
         if (redone) {
             if (isVictory() || isGameOver()) {
                 stopTimer();
+                recordVictoryIfNeeded();
             }
             notifyStateChanged();
         }
@@ -194,5 +223,15 @@ public class GameControllerImpl implements GameController {
             notifyStateChanged();
         }
         return shuffled;
+    }
+
+    @Override
+    public List<ScoreEntry> getLeaderboard() {
+        return this.leaderboardManager.getTopScores();
+    }
+
+    @Override
+    public void clearLeaderboard() {
+        this.leaderboardManager.clear();
     }
 }

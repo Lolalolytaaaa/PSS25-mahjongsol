@@ -2,6 +2,7 @@ package it.unibo.mahjongsol.controller;
 
 import it.unibo.mahjongsol.api.LayoutGenerator;
 import it.unibo.mahjongsol.api.Position;
+import it.unibo.mahjongsol.api.ScoreEntry;
 import it.unibo.mahjongsol.api.Tile;
 
 import java.util.List;
@@ -11,7 +12,7 @@ import java.util.function.IntConsumer;
 
 /**
  * Interfaccia del Controller che media tra la View (JavaFX) e il Model
- * (GameEngine).
+ * (GameEngine e LeaderboardManager).
  */
 public interface GameController {
 
@@ -120,4 +121,14 @@ public interface GameController {
      * @return true se il mescolamento è stato effettuato, false altrimenti.
      */
     boolean shuffle();
+
+    /**
+     * @return La classifica persistente dei migliori punteggi ordinati.
+     */
+    List<ScoreEntry> getLeaderboard();
+
+    /**
+     * Azzera tutti i record salvati nella classifica.
+     */
+    void clearLeaderboard();
 }
