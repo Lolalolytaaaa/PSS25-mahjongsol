@@ -2,6 +2,7 @@ package it.unibo.mahjongsol.view;
 
 import it.unibo.mahjongsol.api.LayoutGenerator;
 import it.unibo.mahjongsol.api.Position;
+import it.unibo.mahjongsol.api.ScoreEntry;
 import it.unibo.mahjongsol.api.Tile;
 import it.unibo.mahjongsol.controller.GameController;
 import it.unibo.mahjongsol.model.ClassicTurtleLayout;
@@ -12,6 +13,8 @@ import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.effect.DropShadow;
@@ -67,8 +70,8 @@ public class MahjongView {
         this.hintedPositions = Collections.emptyList();
 
         setupLayout();
-        this.controller.setOnTimerTick(seconds ->
-                Platform.runLater(() -> this.timerLabel.setText("Tempo: " + formatTime(seconds))));
+        this.controller.setOnTimerTick(
+                seconds -> Platform.runLater(() -> this.timerLabel.setText("Tempo: " + formatTime(seconds))));
         this.controller.setOnStateChanged(() -> Platform.runLater(this::render));
         render();
     }
@@ -81,22 +84,22 @@ public class MahjongView {
         this.root.setStyle("-fx-background-color: #2E4A3E;");
 
         // Barra superiore (HUD)
-        final HBox topBar = new HBox(10);
+        final HBox topBar = new HBox(8);
         topBar.setAlignment(Pos.CENTER_LEFT);
         topBar.setPadding(new Insets(12, 14, 12, 14));
         topBar.setStyle("-fx-background-color: #1F332B; -fx-border-color: #3D6152; -fx-border-width: 0 0 2 0;");
 
         final Label titleLabel = new Label("MAHJONG");
-        titleLabel.setFont(Font.font("System", FontWeight.BOLD, 16));
+        titleLabel.setFont(Font.font("System", FontWeight.BOLD, 15));
         titleLabel.setTextFill(Color.web("#F5EFE6"));
 
-        this.scoreLabel.setFont(Font.font("System", FontWeight.BOLD, 14));
+        this.scoreLabel.setFont(Font.font("System", FontWeight.BOLD, 13));
         this.scoreLabel.setTextFill(Color.web("#E2C07D"));
 
-        this.timerLabel.setFont(Font.font("System", FontWeight.BOLD, 14));
+        this.timerLabel.setFont(Font.font("System", FontWeight.BOLD, 13));
         this.timerLabel.setTextFill(Color.web("#A8DADC"));
 
-        this.remainingLabel.setFont(Font.font("System", FontWeight.NORMAL, 14));
+        this.remainingLabel.setFont(Font.font("System", FontWeight.NORMAL, 13));
         this.remainingLabel.setTextFill(Color.web("#D5E2DC"));
 
         final ComboBox<String> layoutSelector = new ComboBox<>();
@@ -109,7 +112,7 @@ public class MahjongView {
         });
 
         final String btnStyle = "-fx-background-color: #4A7C66; -fx-text-fill: white; "
-                + "-fx-font-weight: bold; -fx-padding: 7 11 7 11; -fx-background-radius: 6; -fx-cursor: hand;";
+                + "-fx-font-weight: bold; -fx-padding: 7 10 7 10; -fx-background-radius: 6; -fx-cursor: hand;";
 
         final Button newGameBtn = new Button("Nuova");
         newGameBtn.setStyle(btnStyle);
@@ -151,6 +154,11 @@ public class MahjongView {
             }
         });
 
+        final Button leaderboardBtn = new Button("Classifica");
+        leaderboardBtn.setStyle("-fx-background-color: #B08938; -fx-text-fill: white; "
+                + "-fx-font-weight: bold; -fx-padding: 7 10 7 10; -fx-background-radius: 6; -fx-cursor: hand;");
+        leaderboardBtn.setOnAction(e -> showLeaderboardDialog());
+
         topBar.getChildren().addAll(
                 titleLabel,
                 this.scoreLabel,
@@ -161,7 +169,8 @@ public class MahjongView {
                 hintBtn,
                 undoBtn,
                 redoBtn,
-                shuffleBtn);
+                shuffleBtn,
+                leaderboardBtn);
         this.root.setTop(topBar);
 
         // Area centrale della plancia
@@ -177,6 +186,42 @@ public class MahjongView {
             return new PyramidLayout();
         }
         return new ClassicTurtleLayout();
+    }
+
+    private void showLeaderboardDialog() {
+        final List<ScoreEntry> entries = this.controller.getLeaderboard();
+        final StringBuilder content = new StringBuilder();
+
+        if (entries.isEmpty()) {
+            content.append("Nessun record salvato.\nCompleta una partita per entrare in classifica!");
+        } else {
+            for (int i = 0; i < entries.size(); i++) {
+                final ScoreEntry entry = entries.get(i);
+                content.append(String.format(Locale.ROOT, "%d. %d pt  |  Tempo: %s  |  Layout: %s%n",
+                        i + 1,
+                        entry.score(),
+                        formatTime(entry.elapsedSeconds()),
+                        entry.layoutName()));
+            }
+        }
+
+        final Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle("Classifica Migliori Punteggi");
+        alert.setHeaderText("Top 10 Partite Vinte");
+        alert.setContentText(content.toString());
+
+        final ButtonType closeBtn = new ButtonType("Chiudi", ButtonBar.ButtonData.CANCEL_CLOSE);
+        if (!entries.isEmpty()) {
+            final ButtonType clearBtn = new ButtonType("Azzera Classifica", ButtonBar.ButtonData.OTHER);
+            alert.getButtonTypes().setAll(clearBtn, closeBtn);
+            final Optional<ButtonType> result = alert.showAndWait();
+            if (result.isPresent() && result.get() == clearBtn) {
+                this.controller.clearLeaderboard();
+            }
+        } else {
+            alert.getButtonTypes().setAll(closeBtn);
+            alert.showAndWait();
+        }
     }
 
     private void render() {
@@ -275,7 +320,7 @@ public class MahjongView {
             showEndAlert("Vittoria!",
                     "Complimenti, hai rimosso tutte le tessere in "
                             + formatTime(this.controller.getElapsedSeconds())
-                            + "!\nPunteggio finale (con bonus velocità): " + this.controller.getScore());
+                            + "!\nPunteggio finale (salvato in classifica): " + this.controller.getScore());
         } else if (this.controller.isGameOver()) {
             showEndAlert("Nessuna mossa disponibile",
                     "Game Over! Non ci sono più coppie libere.\nTempo: "

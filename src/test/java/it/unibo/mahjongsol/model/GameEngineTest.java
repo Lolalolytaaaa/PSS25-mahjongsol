@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -22,7 +23,7 @@ class GameEngineTest {
 
   @BeforeEach
   void setUp() {
-    this.engine = new GameEngineImpl();
+    this.engine = new GameEngineImpl(new BoardFactory(new Random(42L)), new ClassicTurtleLayout());
   }
 
   @Test
@@ -94,7 +95,7 @@ class GameEngineTest {
     assertEquals(100, this.engine.getScore());
 
     // 3. Chiede un secondo hint con 100 punti -> penalità di 30 punti -> 70 punti
-    final List<Position> secondPair = this.engine.getHint().orElseThrow();
+    assertTrue(this.engine.getHint().isPresent());
     assertEquals(70, this.engine.getScore());
 
     // 4. Undo rimuove i 100 punti del match (scende a 0) e ripristina le tessere
@@ -102,16 +103,18 @@ class GameEngineTest {
     assertEquals(0, this.engine.getScore());
     assertEquals(144, this.engine.getBoard().getRemainingTilesCount());
 
-    // 5. Redo ripete la mossa annullata, rimuove di nuovo le tessere e riaccredita i 100 punti
+    // 5. Redo ripete la mossa annullata, rimuove di nuovo le tessere e riaccredita
+    // i 100 punti
     assertTrue(this.engine.redo());
     assertEquals(100, this.engine.getScore());
     assertEquals(142, this.engine.getBoard().getRemainingTilesCount());
     assertFalse(this.engine.redo(), "Dopo aver ripetuto l'unica mossa, lo stack Redo deve essere vuoto");
 
-    // 6. Undo seguito da una nuova mossa manuale deve svuotare lo stack Redo
+    // 6. Undo seguito da una nuova mossa manuale valida deve svuotare lo stack Redo
     assertTrue(this.engine.undo());
-    this.engine.selectTile(secondPair.get(0).x(), secondPair.get(0).y(), secondPair.get(0).z());
-    assertTrue(this.engine.selectTile(secondPair.get(1).x(), secondPair.get(1).y(), secondPair.get(1).z()));
+    final List<Position> moveAfterUndo = this.engine.getHint().orElseThrow();
+    this.engine.selectTile(moveAfterUndo.get(0).x(), moveAfterUndo.get(0).y(), moveAfterUndo.get(0).z());
+    assertTrue(this.engine.selectTile(moveAfterUndo.get(1).x(), moveAfterUndo.get(1).y(), moveAfterUndo.get(1).z()));
     assertFalse(this.engine.redo(), "Una nuova mossa deve invalidare lo storico Redo");
   }
 
@@ -128,7 +131,8 @@ class GameEngineTest {
     assertEquals(100, this.engine.getScore());
     assertEquals(1, this.engine.getComboCount());
 
-    // 2. Seconda coppia al secondo 7 (entro 10s) -> +125 punti (100 + 25 bonus), combo x2
+    // 2. Seconda coppia al secondo 7 (entro 10s) -> +125 punti (100 + 25 bonus),
+    // combo x2
     for (int i = 0; i < 5; i++) {
       this.engine.tickSecond();
     }
@@ -139,11 +143,13 @@ class GameEngineTest {
     assertEquals(195, this.engine.getScore());
     assertEquals(2, this.engine.getComboCount());
 
-    // 3. Undo rimuove esattamente i 125 punti guadagnati con la combo x2 (torna a 70)
+    // 3. Undo rimuove esattamente i 125 punti guadagnati con la combo x2 (torna a
+    // 70)
     assertTrue(this.engine.undo());
     assertEquals(70, this.engine.getScore());
 
-    // 4. Terza coppia dopo 15 secondi (oltre la finestra combo) -> -30 hint + 100 punti base = 140
+    // 4. Terza coppia dopo 15 secondi (oltre la finestra combo) -> -30 hint + 100
+    // punti base = 140
     for (int i = 0; i < 15; i++) {
       this.engine.tickSecond();
     }
